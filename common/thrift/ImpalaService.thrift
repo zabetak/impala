@@ -1088,6 +1088,10 @@ enum TImpalaQueryOptions {
   // NONE             : No fallback planner to be used.
   // default is ORIGINAL
   FALLBACK_PLANNER = 200
+
+  // Occurence threshold for using CTEs. CTEs are only used if occurences are greater
+  // than the threshold. Defaults to -1; negative values disable CTE planning.
+  CTE_THRESHOLD = 201
 }
 
 // The summary of a DML statement.

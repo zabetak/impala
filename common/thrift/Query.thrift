@@ -817,6 +817,9 @@ struct TQueryOptions {
 
   // See comment in ImpalaService.thrift
   201: optional PlanNodes.TPlannerType fallback_planner = TPlannerType.ORIGINAL
+
+  // See comment in ImpalaService.thrift
+  202: optional i32 cte_threshold = -1;
 }
 
 // Impala currently has three types of sessions: Beeswax, HiveServer2 and external
