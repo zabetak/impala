@@ -1093,6 +1093,10 @@ enum TImpalaQueryOptions {
   // The flag has no effect when CALCITE is not in use.
   // default is false
   ENABLE_EXPLAIN_CALCITE = 201
+
+  // Occurence threshold for using CTEs. CTEs are only used if occurences are greater
+  // than the threshold. Defaults to -1; negative values disable CTE planning.
+  CTE_THRESHOLD = 202
 }
 
 // The summary of a DML statement.

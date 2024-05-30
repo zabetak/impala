@@ -820,6 +820,9 @@ struct TQueryOptions {
 
   // See comment in ImpalaService.thrift
   202: optional bool enable_explain_calcite = false;
+
+  // See comment in ImpalaService.thrift
+  203: optional i32 cte_threshold = -1;
 }
 
 // Impala currently has three types of sessions: Beeswax, HiveServer2 and external

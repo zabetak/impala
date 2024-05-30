@@ -640,4 +640,8 @@ public class BackendConfig {
   public boolean isOtelTraceEnabled() {
     return backendCfg_.otel_trace_enabled;
   }
+
+  public String getCTESuggesterClass() {
+    return backendCfg_.cte_suggester_class;
+  }
 }

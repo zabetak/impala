@@ -367,4 +367,6 @@ struct TBackendGflags {
   168: required i32 hms_event_catchup_threshold_s
 
   169: required bool otel_trace_enabled
+
+  170: required string cte_suggester_class
 }
