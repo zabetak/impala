@@ -18,7 +18,6 @@
 package org.apache.impala.calcite.schema;
 
 import com.google.common.base.Preconditions;
-import com.google.common.collect.ImmutableList;
 
 import org.apache.calcite.rel.core.Aggregate;
 import org.apache.calcite.rel.core.Filter;
@@ -76,8 +75,9 @@ public class ImpalaRelMdDistinctRowCount extends RelMdDistinctRowCount {
       ImmutableBitSet groupKey, RexNode predicate) {
     // Use Calcite distinct row calculation
     // number of distinct rows can never be more than number of total rows
-    return Math.min(mq.getRowCount(rel),
-        super.getDistinctRowCount(rel, mq, groupKey, predicate));
+    Double rows = mq.getRowCount(rel);
+    Double ndv = super.getDistinctRowCount(rel, mq, groupKey, predicate);
+    return ndv == null ? rows : Math.min(rows, ndv);
   }
 
   @Override
@@ -92,9 +92,13 @@ public class ImpalaRelMdDistinctRowCount extends RelMdDistinctRowCount {
     Double rowCount = mq.getRowCount(rel);
     Preconditions.checkState(rowCount >= 0.0);
     Double childRowCount = mq.getRowCount(rel.getInput(0));
+    Preconditions.checkState(rowCount <= childRowCount);
     Double distinctRowCount =
         mq.getDistinctRowCount(rel.getInput(0), groupKey, predicate);
-    Preconditions.checkState(rowCount <= childRowCount);
+    if (distinctRowCount == null) {
+      // If we don't know the child's distinct row count, propagate upwards.
+      return null;
+    }
     return Math.max(1.0, distinctRowCount * rowCount / childRowCount);
   }
 
@@ -103,8 +107,9 @@ public class ImpalaRelMdDistinctRowCount extends RelMdDistinctRowCount {
       ImmutableBitSet groupKey, RexNode predicate) {
     // Use Calcite distinct row calculation
     // number of distinct rows can never be more than number of total rows
-    return Math.min(mq.getRowCount(rel),
-        super.getDistinctRowCount(rel, mq, groupKey, predicate));
+    Double rows = mq.getRowCount(rel);
+    Double ndv = super.getDistinctRowCount(rel, mq, groupKey, predicate);
+    return ndv == null ? rows : Math.min(rows, ndv);
   }
 
   public Double getDistinctRowCount(ImpalaCTEConsumer rel, RelMetadataQuery mq,
