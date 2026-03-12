@@ -18,6 +18,7 @@ package org.apache.impala.calcite.cte;
 
 import org.apache.calcite.plan.Contexts;
 import org.apache.calcite.plan.hep.HepPlanner;
+import org.apache.calcite.plan.hep.HepProgram;
 import org.apache.calcite.plan.hep.HepProgramBuilder;
 import org.apache.calcite.rel.RelNode;
 import org.apache.calcite.rel.core.AggregateCall;
@@ -26,12 +27,11 @@ import org.apache.calcite.rel.core.TableScan;
 import org.apache.calcite.rel.rules.CoreRules;
 import org.apache.calcite.rex.RexNode;
 import org.apache.calcite.tools.RelBuilder;
-import org.apache.calcite.util.ImmutableBitSet;
 import org.apache.hadoop.conf.Configuration;
-import org.apache.impala.calcite.rules.AggregateFilterToConditionalAggregateRule;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -54,7 +54,7 @@ public class RelCommonExpressionAggFilterSuggester implements Suggester {
         CoreRules.AGGREGATE_PROJECT_MERGE));
     b.addRuleCollection(
         Arrays.asList(AggregateFilterScanRegisterRule.Config.DEFAULT.toRule(),
-        AggregateFilterToConditionalAggregateRule.Config.DEFAULT.toRule(),
+        AggregateFilterToFilteredAggregateRule.Config.DEFAULT.toRule(),
         AggregateProjectScanRegisterRule.Config.DEFAULT.toRule()));
     ScanRegistry sr = new ScanRegistry();
     HepPlanner planner = new HepPlanner(b.build(), Contexts.of(sr));
@@ -76,36 +76,33 @@ public class RelCommonExpressionAggFilterSuggester implements Suggester {
         builder.clear();
         builder.push(scan);
         builder.filter(key);
-        ImmutableBitSet groupSet = ImmutableBitSet.of();
         Set<AggregateCall> aggCalls = new HashSet<>();
         List<RexNode> projects = new ArrayList<>();
+        List<RexNode> filters = new ArrayList<>();
         for (ScanRegistry.NodeInfo nodeInfo : value) {
-          // TODO Decide what to do about the groupSets
-          ImmutableBitSet.Builder newGroupSet = ImmutableBitSet.builder();
-          for (int groupKey : nodeInfo.groupSet) {
-            RexNode p = nodeInfo.project.get(groupKey);
-            int ix = projects.indexOf(p);
-            if (ix < 0) {
-              ix = projects.size();
-              projects.add(p);
-            }
-            newGroupSet.set(ix);
+          // Currently we only handle empty group sets.
+          if (!nodeInfo.groupSet.isEmpty()) {
+            continue;
           }
-          // TODO Do we want the union or something smarter?
-          groupSet = groupSet.union(newGroupSet.build());
+          // TODO: Handle remapping with Mappings class
           for (AggregateCall c : nodeInfo.aggCalls) {
             List<Integer> remappedArgs = new ArrayList<>();
             for (int i : c.getArgList()) {
               RexNode p = nodeInfo.project.get(i);
-              int ix = projects.indexOf(p);
-              if (ix < 0) {
-                ix = projects.size();
-                projects.add(p);
-              }
+              int ix = addExpression(p, projects);
               remappedArgs.add(ix);
             }
-            aggCalls.add(c.withArgList(remappedArgs));
+            int filterArg = -1;
+            if (c.hasFilter()) {
+              RexNode p = nodeInfo.project.get(c.filterArg);
+              filters.add(p);
+              filterArg = addExpression(p, projects);
+            }
+            aggCalls.add(c.withArgList(remappedArgs).withFilter(filterArg));
           }
+        }
+        if (!filters.isEmpty()) {
+          builder.filter(builder.or(filters));
         }
         if (!projects.isEmpty()) {
           builder.project(projects);
@@ -115,7 +112,7 @@ public class RelCommonExpressionAggFilterSuggester implements Suggester {
         List<AggregateCall> sortedAggCalls =
             aggCalls.stream().sorted(Comparator.comparing(AggregateCall::toString))
                 .collect(Collectors.toList());
-        builder.aggregate(builder.groupKey(groupSet), sortedAggCalls);
+        builder.aggregate(builder.groupKey(), sortedAggCalls);
         addSuggestion(builder.build());
       });
       // Create a big disjunctive filter over the table scan
@@ -123,6 +120,8 @@ public class RelCommonExpressionAggFilterSuggester implements Suggester {
       builder.push(scan);
       List<RexNode> interestingFilters = new ArrayList<>(filterToAggregate.keySet());
       interestingFilters.removeIf(RexNode::isAlwaysTrue);
+      // Sort the filters for stability of the generated suggestions
+      Collections.sort(interestingFilters, Comparator.comparing(RexNode::toString));
       builder.filter(builder.or(interestingFilters));
       addSuggestion(builder.build());
       // TODO: Check if we want to have the conditional aggregate with big disjunctive filter
@@ -130,7 +129,23 @@ public class RelCommonExpressionAggFilterSuggester implements Suggester {
     return suggestions;
   }
 
+  private static int addExpression(RexNode x, List<RexNode> expressions) {
+    int index = expressions.indexOf(x);
+    if (index < 0) {
+      index = expressions.size();
+      expressions.add(x);
+    }
+    return index;
+  }
+
   private void addSuggestion(RelNode rel) {
-    suggestions.add(rel);
+    // Post-processing to convert the generated suggestions to a form that is more likely to
+    // be supported by different engines (e.g. Impala).
+    HepProgram program =
+        new HepProgramBuilder().addRuleInstance(
+            AggregateFilterToCaseRule.Config.DEFAULT.toRule()).build();
+    HepPlanner planner = new HepPlanner(program);
+    planner.setRoot(rel);
+    suggestions.add(planner.findBestExp());
   }
 }
