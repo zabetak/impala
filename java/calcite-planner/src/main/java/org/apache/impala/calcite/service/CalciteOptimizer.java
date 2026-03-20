@@ -379,6 +379,7 @@ public class CalciteOptimizer implements CompilerStep {
       ImpalaCTEConsumer consumer = new ImpalaCTEConsumer(cte, name);
       cteMVs.add(new RelOptMaterialization(
           consumer, cte, null, consumer.getQualifiedName()));
+      LogUtil.logDebug(cte, name);
     }
 
     final RelNode ctePlan = rewriteUsingViews(plan, cteMVs, simplifier);
@@ -445,6 +446,7 @@ public class CalciteOptimizer implements CompilerStep {
         LOG.debug("Adding materialization {} to the planner; the plan is:\n{}",
             materialization.qualifiedTableName,
             RelOptUtil.toString(materialization.queryRel));
+        LogUtil.logDebugSql(materialization.queryRel);
       }
       planner.addMaterialization(materialization);
     }

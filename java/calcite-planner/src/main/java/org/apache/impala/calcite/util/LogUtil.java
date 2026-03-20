@@ -19,9 +19,11 @@ package org.apache.impala.calcite.util;
 
 import org.apache.calcite.plan.RelOptUtil;
 import org.apache.calcite.rel.RelNode;
+import org.apache.calcite.rel.rel2sql.RelToSqlConverter;
 import org.apache.calcite.sql.SqlExplainFormat;
 import org.apache.calcite.sql.SqlExplainLevel;
 
+import org.apache.calcite.sql.dialect.AnsiSqlDialect;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -40,10 +42,24 @@ public class LogUtil {
       return;
     }
 
+    RelNode node = (RelNode) resultObject;
     String debugString = RelOptUtil.dumpPlan("[" + planString + "]",
-        (RelNode) resultObject,
+        node,
         SqlExplainFormat.TEXT, SqlExplainLevel.NON_COST_ATTRIBUTES);
 
     LOG.debug(debugString);
+  }
+
+  public static void logDebugSql(RelNode node) {
+    if (!LOG.isDebugEnabled()) {
+      return;
+    }
+
+    RelToSqlConverter converter = new RelToSqlConverter(AnsiSqlDialect.DEFAULT);
+    try {
+      LOG.debug(converter.visitRoot(node).asSelect().toString());
+    } catch (Exception e) {
+      LOG.error("Conversion to SQL failed: ", e);
+    }
   }
 }
