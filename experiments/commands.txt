@@ -1,0 +1,4 @@
+for i in {1..5}; do impala-shell.sh -Q cte_threshold=-1 -Q planner=calcite -d tpcds_parquet -f q28.sql > q28/default/profiles/q28-default-profile-r$i.txt; done
+for i in {1..5}; do impala-shell.sh -Q cte_threshold=1 -Q planner=calcite -d tpcds_parquet -f q28.sql > q28/cte/profiles/q28-cte-profile-r$i.txt; done
+for i in {1..5}; do impala-shell.sh -Q cte_threshold=-1 -Q planner=calcite -d tpcds_parquet -f q9.sql > q9/default/profiles/q9-default-profile-r$i.txt; done
+for i in {1..5}; do impala-shell.sh -Q cte_threshold=1 -Q planner=calcite -d tpcds_parquet -f q9.sql > q9/cte/profiles/q9-cte-profile-r$i.txt; done

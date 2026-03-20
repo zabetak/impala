@@ -1,0 +1,90 @@
+ImpalaProjectRel(BUCKET1=[CASE(>($0, 409437), $1, $2)], BUCKET2=[CASE(>($3, 4595804), $4, $5)], BUCKET3=[CASE(>($6, 7887297), $7, $8)], BUCKET4=[CASE(>($9, 10872978), $10, $11)], BUCKET5=[CASE(>($12, 43571537), $13, $14)]), id = 8183
+  ImpalaJoinRel(condition=[true], joinType=[left]), id = 8185
+    ImpalaJoinRel(condition=[true], joinType=[left]), id = 8187
+      ImpalaJoinRel(condition=[true], joinType=[left]), id = 8189
+        ImpalaJoinRel(condition=[true], joinType=[left]), id = 8191
+          ImpalaJoinRel(condition=[true], joinType=[left]), id = 8193
+            ImpalaJoinRel(condition=[true], joinType=[left]), id = 8195
+              ImpalaJoinRel(condition=[true], joinType=[left]), id = 8197
+                ImpalaJoinRel(condition=[true], joinType=[left]), id = 8199
+                  ImpalaJoinRel(condition=[true], joinType=[left]), id = 8201
+                    ImpalaJoinRel(condition=[true], joinType=[left]), id = 8203
+                      ImpalaJoinRel(condition=[true], joinType=[left]), id = 8205
+                        ImpalaJoinRel(condition=[true], joinType=[left]), id = 8207
+                          ImpalaJoinRel(condition=[true], joinType=[left]), id = 8209
+                            ImpalaJoinRel(condition=[true], joinType=[left]), id = 8211
+                              ImpalaProjectRel(EXPR$0=[$0]), id = 8213
+                                ImpalaJoinRel(condition=[true], joinType=[right]), id = 8215
+                                  ImpalaAggRel(group=[{}], EXPR$0=[COUNT()]), id = 8217
+                                    ImpalaProjectRel(ss_quantity=[$9]), id = 8219
+                                      ImpalaFilterRel(condition=[SEARCH($9, Sarg[[1..20]])]), id = 8221
+                                        ImpalaHdfsScanRel(table=[[tpcds_parquet, store_sales]]), id = 8223
+                                  ImpalaProjectRel(r_reason_sk=[$0]), id = 8225
+                                    ImpalaFilterRel(condition=[=($0, 1)]), id = 8227
+                                      ImpalaHdfsScanRel(table=[[tpcds_parquet, reason]]), id = 8229
+                              ImpalaAggRel(group=[{}], EXPR$0=[AVG($0)]), id = 8231
+                                ImpalaProjectRel(ss_ext_list_price=[$1]), id = 8233
+                                  ImpalaProjectRel(ss_quantity=[$9], ss_ext_list_price=[$16]), id = 8235
+                                    ImpalaFilterRel(condition=[SEARCH($9, Sarg[[1..20]])]), id = 8237
+                                      ImpalaHdfsScanRel(table=[[tpcds_parquet, store_sales]]), id = 8239
+                            ImpalaAggRel(group=[{}], EXPR$0=[AVG($0)]), id = 8241
+                              ImpalaProjectRel(ss_net_paid_inc_tax=[$1]), id = 8243
+                                ImpalaProjectRel(ss_quantity=[$9], ss_net_paid_inc_tax=[$20]), id = 8245
+                                  ImpalaFilterRel(condition=[SEARCH($9, Sarg[[1..20]])]), id = 8247
+                                    ImpalaHdfsScanRel(table=[[tpcds_parquet, store_sales]]), id = 8249
+                          ImpalaAggRel(group=[{}], EXPR$0=[COUNT()]), id = 8251
+                            ImpalaProjectRel(ss_quantity=[$9]), id = 8253
+                              ImpalaFilterRel(condition=[SEARCH($9, Sarg[[21..40]])]), id = 8255
+                                ImpalaHdfsScanRel(table=[[tpcds_parquet, store_sales]]), id = 8257
+                        ImpalaAggRel(group=[{}], EXPR$0=[AVG($0)]), id = 8259
+                          ImpalaProjectRel(ss_ext_list_price=[$1]), id = 8261
+                            ImpalaProjectRel(ss_quantity=[$9], ss_ext_list_price=[$16]), id = 8263
+                              ImpalaFilterRel(condition=[SEARCH($9, Sarg[[21..40]])]), id = 8265
+                                ImpalaHdfsScanRel(table=[[tpcds_parquet, store_sales]]), id = 8267
+                      ImpalaAggRel(group=[{}], EXPR$0=[AVG($0)]), id = 8269
+                        ImpalaProjectRel(ss_net_paid_inc_tax=[$1]), id = 8271
+                          ImpalaProjectRel(ss_quantity=[$9], ss_net_paid_inc_tax=[$20]), id = 8273
+                            ImpalaFilterRel(condition=[SEARCH($9, Sarg[[21..40]])]), id = 8275
+                              ImpalaHdfsScanRel(table=[[tpcds_parquet, store_sales]]), id = 8277
+                    ImpalaAggRel(group=[{}], EXPR$0=[COUNT()]), id = 8279
+                      ImpalaProjectRel(ss_quantity=[$9]), id = 8281
+                        ImpalaFilterRel(condition=[SEARCH($9, Sarg[[41..60]])]), id = 8283
+                          ImpalaHdfsScanRel(table=[[tpcds_parquet, store_sales]]), id = 8285
+                  ImpalaAggRel(group=[{}], EXPR$0=[AVG($0)]), id = 8287
+                    ImpalaProjectRel(ss_ext_list_price=[$1]), id = 8289
+                      ImpalaProjectRel(ss_quantity=[$9], ss_ext_list_price=[$16]), id = 8291
+                        ImpalaFilterRel(condition=[SEARCH($9, Sarg[[41..60]])]), id = 8293
+                          ImpalaHdfsScanRel(table=[[tpcds_parquet, store_sales]]), id = 8295
+                ImpalaAggRel(group=[{}], EXPR$0=[AVG($0)]), id = 8297
+                  ImpalaProjectRel(ss_net_paid_inc_tax=[$1]), id = 8299
+                    ImpalaProjectRel(ss_quantity=[$9], ss_net_paid_inc_tax=[$20]), id = 8301
+                      ImpalaFilterRel(condition=[SEARCH($9, Sarg[[41..60]])]), id = 8303
+                        ImpalaHdfsScanRel(table=[[tpcds_parquet, store_sales]]), id = 8305
+              ImpalaAggRel(group=[{}], EXPR$0=[COUNT()]), id = 8307
+                ImpalaProjectRel(ss_quantity=[$9]), id = 8309
+                  ImpalaFilterRel(condition=[SEARCH($9, Sarg[[61..80]])]), id = 8311
+                    ImpalaHdfsScanRel(table=[[tpcds_parquet, store_sales]]), id = 8313
+            ImpalaAggRel(group=[{}], EXPR$0=[AVG($0)]), id = 8315
+              ImpalaProjectRel(ss_ext_list_price=[$1]), id = 8317
+                ImpalaProjectRel(ss_quantity=[$9], ss_ext_list_price=[$16]), id = 8319
+                  ImpalaFilterRel(condition=[SEARCH($9, Sarg[[61..80]])]), id = 8321
+                    ImpalaHdfsScanRel(table=[[tpcds_parquet, store_sales]]), id = 8323
+          ImpalaAggRel(group=[{}], EXPR$0=[AVG($0)]), id = 8325
+            ImpalaProjectRel(ss_net_paid_inc_tax=[$1]), id = 8327
+              ImpalaProjectRel(ss_quantity=[$9], ss_net_paid_inc_tax=[$20]), id = 8329
+                ImpalaFilterRel(condition=[SEARCH($9, Sarg[[61..80]])]), id = 8331
+                  ImpalaHdfsScanRel(table=[[tpcds_parquet, store_sales]]), id = 8333
+        ImpalaAggRel(group=[{}], EXPR$0=[COUNT()]), id = 8335
+          ImpalaProjectRel(ss_quantity=[$9]), id = 8337
+            ImpalaFilterRel(condition=[SEARCH($9, Sarg[[81..100]])]), id = 8339
+              ImpalaHdfsScanRel(table=[[tpcds_parquet, store_sales]]), id = 8341
+      ImpalaAggRel(group=[{}], EXPR$0=[AVG($0)]), id = 8343
+        ImpalaProjectRel(ss_ext_list_price=[$1]), id = 8345
+          ImpalaProjectRel(ss_quantity=[$9], ss_ext_list_price=[$16]), id = 8347
+            ImpalaFilterRel(condition=[SEARCH($9, Sarg[[81..100]])]), id = 8349
+              ImpalaHdfsScanRel(table=[[tpcds_parquet, store_sales]]), id = 8351
+    ImpalaAggRel(group=[{}], EXPR$0=[AVG($0)]), id = 8353
+      ImpalaProjectRel(ss_net_paid_inc_tax=[$1]), id = 8355
+        ImpalaProjectRel(ss_quantity=[$9], ss_net_paid_inc_tax=[$20]), id = 8357
+          ImpalaFilterRel(condition=[SEARCH($9, Sarg[[81..100]])]), id = 8359
+            ImpalaHdfsScanRel(table=[[tpcds_parquet, store_sales]]), id = 8361
