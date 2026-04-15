@@ -46,4 +46,5 @@ public interface SingleNodePlannerIntf {
   // Create the TResultSetMetadata which contains the output expressions
   public TResultSetMetadata getTResultSetMetadata(ParsedStatement stmt);
 
+  String calcitePlan();
 }
