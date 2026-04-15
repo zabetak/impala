@@ -1,0 +1,184 @@
+# TPCDS-Q90
+SELECT cast(amc AS decimal(15,4))/cast(pmc AS decimal(15,4)) am_pm_ratio
+FROM
+  (SELECT count(*) amc
+   FROM web_sales,
+        household_demographics,
+        time_dim,
+        web_page
+   WHERE ws_sold_time_sk = time_dim.t_time_sk
+     AND ws_ship_hdemo_sk = household_demographics.hd_demo_sk
+     AND ws_web_page_sk = web_page.wp_web_page_sk
+     AND time_dim.t_hour BETWEEN 8 AND 8+1
+     AND household_demographics.hd_dep_count = 6
+     AND web_page.wp_char_count BETWEEN 5000 AND 5200) `AT`,
+  (SELECT count(*) pmc
+   FROM web_sales,
+        household_demographics,
+        time_dim,
+        web_page
+   WHERE ws_sold_time_sk = time_dim.t_time_sk
+     AND ws_ship_hdemo_sk = household_demographics.hd_demo_sk
+     AND ws_web_page_sk = web_page.wp_web_page_sk
+     AND time_dim.t_hour BETWEEN 19 AND 19+1
+     AND household_demographics.hd_dep_count = 6
+     AND web_page.wp_char_count BETWEEN 5000 AND 5200) pt
+ORDER BY am_pm_ratio
+LIMIT 100;
+
+---- PLAN
+Max Per-Host Resource Reservation: Memory=57.43MB Threads=1
+Per-Host Resource Estimates: Memory=209.24PB
+ImpalaSequence
+  ImpalaSortRel(sort0=[$0], dir0=[ASC], fetch=[100:TINYINT])
+    ImpalaProjectRel(AM_PM_RATIO=[/(EXPLICIT_CAST($0), EXPLICIT_CAST($1))])
+      ImpalaJoinRel(condition=[true], joinType=[inner])
+        ImpalaAggRel(group=[{}], AMC=[COUNT()])
+          ImpalaProjectRel($f0=[$0], $f1=[$1], $f2=[$2], $f10=[$1], $f00=[$0], $f20=[$2])
+            ImpalaFilterRel(condition=[AND(SEARCH($3, Sarg[[8..9]]), IS NOT NULL($0), IS NOT NULL($2), IS NOT NULL($1))])
+              ImpalaCTEConsumer(cteName=[cte_suggestion_0])
+        ImpalaAggRel(group=[{}], PMC=[COUNT()])
+          ImpalaProjectRel($f0=[$0], $f1=[$1], $f2=[$2], $f10=[$1], $f00=[$0], $f20=[$2])
+            ImpalaFilterRel(condition=[AND(SEARCH($3, Sarg[[19..20]]), IS NOT NULL($0), IS NOT NULL($2), IS NOT NULL($1))])
+              ImpalaCTEConsumer(cteName=[cte_suggestion_0])
+  ImpalaCTEProducer(readType=[EAGER], writeType=[EAGER], cteName=[cte_suggestion_0])
+    ImpalaProjectRel($f0=[$29], $f1=[$38], $f2=[$40], $f3=[$8])
+      ImpalaJoinRel(condition=[AND(=($29, $5), =($38, $0), =($40, $15))], joinType=[inner])
+        ImpalaJoinRel(condition=[true], joinType=[inner])
+          ImpalaJoinRel(condition=[true], joinType=[inner])
+            ImpalaFilterRel(condition=[=($3, 6)])
+              ImpalaHdfsScanRel(table=[[tpcds_partitioned_parquet_snap, household_demographics]])
+            ImpalaHdfsScanRel(table=[[tpcds_partitioned_parquet_snap, time_dim]])
+          ImpalaFilterRel(condition=[SEARCH($10, Sarg[[5000..5200]])])
+            ImpalaHdfsScanRel(table=[[tpcds_partitioned_parquet_snap, web_page]])
+        ImpalaHdfsScanRel(table=[[tpcds_partitioned_parquet_snap, web_sales]])
+F00:PLAN FRAGMENT [UNPARTITIONED] hosts=1 instances=1
+|  Per-Instance Resources: mem-estimate=209.24PB mem-reservation=57.43MB thread-reservation=1 runtime-filters-memory=3.00MB
+|  max-parallelism=1 segment-costs=[2794989596328000, 2794989596328000, 0, 101164575231243]
+PLAN-ROOT SINK
+|  output exprs: divide(CAST(count() AS DECIMAL(15,4)), CAST(count() AS DECIMAL(15,4)))
+|  mem-estimate=4.00MB mem-reservation=4.00MB spill-buffer=2.00MB thread-reservation=0 cost=1
+|
+00:SEQUENCE
+|  mem-estimate=0B mem-reservation=0B thread-reservation=0
+|  tuple-ids=12 row-size=16B cardinality=1 cost=0
+|  in pipelines: 16(GETNEXT), 03(OPEN)
+|
+|--01:CTE PRODUCER [cte_suggestion_0]
+|  |  mem-estimate=209.24PB mem-reservation=6.00MB spill-buffer=2.00MB thread-reservation=0
+|  |  tuple-ids=0,2,4,6 row-size=422B cardinality=558.22T cost=0
+|  |  in pipelines: 03(GETNEXT)
+|  |
+|  08:HASH JOIN [INNER JOIN]
+|  |  hash predicates: tpcds_partitioned_parquet_snap.household_demographics.hd_demo_sk = tpcds_partitioned_parquet_snap.web_sales.ws_ship_hdemo_sk, tpcds_partitioned_parquet_snap.time_dim.t_time_sk = tpcds_partitioned_parquet_snap.web_sales.ws_sold_time_sk, tpcds_partitioned_parquet_snap.web_page.wp_web_page_sk = tpcds_partitioned_parquet_snap.web_sales.ws_web_page_sk
+|  |  fk/pk conjuncts: none
+|  |  runtime filters: RF000[bloom] <- tpcds_partitioned_parquet_snap.web_sales.ws_ship_hdemo_sk, RF001[bloom] <- tpcds_partitioned_parquet_snap.web_sales.ws_sold_time_sk, RF002[bloom] <- tpcds_partitioned_parquet_snap.web_sales.ws_web_page_sk, RF003[min_max] <- tpcds_partitioned_parquet_snap.web_sales.ws_ship_hdemo_sk, RF004[min_max] <- tpcds_partitioned_parquet_snap.web_sales.ws_sold_time_sk, RF005[min_max] <- tpcds_partitioned_parquet_snap.web_sales.ws_web_page_sk
+|  |  mem-estimate=50.00GB mem-reservation=34.00MB spill-buffer=2.00MB thread-reservation=0
+|  |  tuple-ids=2,0,4,6 row-size=422B cardinality=558.22T cost=101156719597641
+|  |  in pipelines: 03(GETNEXT), 07(OPEN)
+|  |
+|  |--07:SCAN HDFS [tpcds_partitioned_parquet_snap.web_sales]
+|  |     HDFS partitions=1824/1824 files=1824 size=145.75GB
+|  |     stored statistics:
+|  |       table: rows=2.16G size=145.75GB
+|  |       partitions: 1824/1824 rows=2.16G
+|  |       columns: all
+|  |     extrapolated-rows=disabled max-scan-range-rows=3.37M
+|  |     mem-estimate=16.00MB mem-reservation=264.00KB thread-reservation=0
+|  |     tuple-ids=6 row-size=140B cardinality=2.16G cost=4354495421
+|  |     in pipelines: 07(GETNEXT)
+|  |
+|  06:NESTED LOOP JOIN [CROSS JOIN]
+|  |  mem-estimate=45.48KB mem-reservation=0B thread-reservation=0
+|  |  tuple-ids=2,0,4 row-size=282B cardinality=22.39G cost=3491361792
+|  |  in pipelines: 03(GETNEXT), 05(OPEN)
+|  |
+|  |--05:SCAN HDFS [tpcds_partitioned_parquet_snap.web_page]
+|  |     HDFS partitions=1/1 files=1 size=72.76KB
+|  |     predicates: tpcds_partitioned_parquet_snap.web_page.wp_char_count <= CAST(5200 AS INT), tpcds_partitioned_parquet_snap.web_page.wp_char_count >= CAST(5000 AS INT)
+|  |     runtime filters: RF005[min_max] -> tpcds_partitioned_parquet_snap.web_page.wp_web_page_sk, RF002[bloom] -> tpcds_partitioned_parquet_snap.web_page.wp_web_page_sk
+|  |     stored statistics:
+|  |       table: rows=3.60K size=72.76KB
+|  |       columns: all
+|  |     extrapolated-rows=disabled max-scan-range-rows=3.60K
+|  |     parquet statistics predicates: tpcds_partitioned_parquet_snap.web_page.wp_char_count <= CAST(5200 AS INT), tpcds_partitioned_parquet_snap.web_page.wp_char_count >= CAST(5000 AS INT)
+|  |     parquet dictionary predicates: tpcds_partitioned_parquet_snap.web_page.wp_char_count <= CAST(5200 AS INT), tpcds_partitioned_parquet_snap.web_page.wp_char_count >= CAST(5000 AS INT)
+|  |     mem-estimate=16.00MB mem-reservation=112.00KB thread-reservation=0
+|  |     tuple-ids=4 row-size=129B cardinality=360 cost=4420
+|  |     in pipelines: 05(GETNEXT)
+|  |
+|  04:NESTED LOOP JOIN [CROSS JOIN]
+|  |  mem-estimate=24.96KB mem-reservation=0B thread-reservation=0
+|  |  tuple-ids=2,0 row-size=153B cardinality=62.21M cost=9698227
+|  |  in pipelines: 03(GETNEXT), 02(OPEN)
+|  |
+|  |--02:SCAN HDFS [tpcds_partitioned_parquet_snap.household_demographics]
+|  |     HDFS partitions=1/1 files=1 size=41.69KB
+|  |     predicates: tpcds_partitioned_parquet_snap.household_demographics.hd_dep_count = CAST(6 AS INT)
+|  |     runtime filters: RF003[min_max] -> tpcds_partitioned_parquet_snap.household_demographics.hd_demo_sk, RF000[bloom] -> tpcds_partitioned_parquet_snap.household_demographics.hd_demo_sk
+|  |     stored statistics:
+|  |       table: rows=7.20K size=41.69KB
+|  |       columns: all
+|  |     extrapolated-rows=disabled max-scan-range-rows=7.20K
+|  |     parquet statistics predicates: tpcds_partitioned_parquet_snap.household_demographics.hd_dep_count = CAST(6 AS INT)
+|  |     parquet dictionary predicates: tpcds_partitioned_parquet_snap.household_demographics.hd_dep_count = CAST(6 AS INT)
+|  |     mem-estimate=16.00MB mem-reservation=64.00KB thread-reservation=0
+|  |     tuple-ids=0 row-size=36B cardinality=720 cost=2638
+|  |     in pipelines: 02(GETNEXT)
+|  |
+|  03:SCAN HDFS [tpcds_partitioned_parquet_snap.time_dim]
+|     HDFS partitions=1/1 files=1 size=1.31MB
+|     runtime filters: RF004[min_max] -> tpcds_partitioned_parquet_snap.time_dim.t_time_sk, RF001[bloom] -> tpcds_partitioned_parquet_snap.time_dim.t_time_sk
+|     stored statistics:
+|       table: rows=86.40K size=1.31MB
+|       columns: all
+|     extrapolated-rows=disabled max-scan-range-rows=86.40K
+|     mem-estimate=16.00MB mem-reservation=2.00MB thread-reservation=0
+|     tuple-ids=2 row-size=117B cardinality=86.40K cost=71103
+|     in pipelines: 03(GETNEXT)
+|
+16:TOP-N [LIMIT=100]
+|  order by: divide(count(), count()) ASC NULLS LAST
+|  mem-estimate=16B mem-reservation=0B thread-reservation=0
+|  tuple-ids=12 row-size=16B cardinality=1 cost=0
+|  in pipelines: 16(GETNEXT), 11(OPEN)
+|
+15:NESTED LOOP JOIN [CROSS JOIN]
+|  mem-estimate=8B mem-reservation=0B thread-reservation=0
+|  tuple-ids=9,11 row-size=16B cardinality=1 cost=0
+|  in pipelines: 11(GETNEXT), 14(OPEN)
+|
+|--14:AGGREGATE [FINALIZE]
+|  |  output: count()
+|  |  mem-estimate=16.00KB mem-reservation=0B spill-buffer=2.00MB thread-reservation=0
+|  |  tuple-ids=11 row-size=8B cardinality=1 cost=3907514941504
+|  |  in pipelines: 14(GETNEXT), 12(OPEN)
+|  |
+|  13:SELECT
+|  |  predicates: $f3 <= CAST(20 AS INT), $f3 >= CAST(19 AS INT), $f0 IS NOT NULL, $f1 IS NOT NULL, $f2 IS NOT NULL
+|  |  mem-estimate=0B mem-reservation=0B thread-reservation=0
+|  |  tuple-ids=10 row-size=16B cardinality=55.82T cost=2791082081386496
+|  |  in pipelines: 12(GETNEXT)
+|  |
+|  12:CTE CONSUMER [cte_suggestion_0]
+|     mem-estimate=4.00MB mem-reservation=4.00MB spill-buffer=2.00MB thread-reservation=0
+|     tuple-ids=10 row-size=422B cardinality=558.22T cost=0
+|     in pipelines: 12(GETNEXT)
+|
+11:AGGREGATE [FINALIZE]
+|  output: count()
+|  mem-estimate=16.00KB mem-reservation=0B spill-buffer=2.00MB thread-reservation=0
+|  tuple-ids=9 row-size=8B cardinality=1 cost=3907514941504
+|  in pipelines: 11(GETNEXT), 09(OPEN)
+|
+10:SELECT
+|  predicates: $f3 <= CAST(9 AS INT), $f3 >= CAST(8 AS INT), $f0 IS NOT NULL, $f1 IS NOT NULL, $f2 IS NOT NULL
+|  mem-estimate=0B mem-reservation=0B thread-reservation=0
+|  tuple-ids=8 row-size=16B cardinality=55.82T cost=2791082081386496
+|  in pipelines: 09(GETNEXT)
+|
+09:CTE CONSUMER [cte_suggestion_0]
+   mem-estimate=4.00MB mem-reservation=4.00MB spill-buffer=2.00MB thread-reservation=0
+   tuple-ids=8 row-size=422B cardinality=558.22T cost=0
+   in pipelines: 09(GETNEXT)
+====

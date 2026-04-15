@@ -1,0 +1,525 @@
+# TPCDS-Q31
+WITH ss AS
+  (SELECT ca_county,
+          d_qoy,
+          d_year,
+          sum(ss_ext_sales_price) AS store_sales
+   FROM store_sales,
+        date_dim,
+        customer_address
+   WHERE ss_sold_date_sk = d_date_sk
+     AND ss_addr_sk=ca_address_sk
+   GROUP BY ca_county,
+            d_qoy,
+            d_year),
+     ws AS
+  (SELECT ca_county,
+          d_qoy,
+          d_year,
+          sum(ws_ext_sales_price) AS web_sales
+   FROM web_sales,
+        date_dim,
+        customer_address
+   WHERE ws_sold_date_sk = d_date_sk
+     AND ws_bill_addr_sk=ca_address_sk
+   GROUP BY ca_county,
+            d_qoy,
+            d_year)
+SELECT ss1.ca_county ,
+       ss1.d_year ,
+       (ws2.web_sales*1.0000)/ws1.web_sales web_q1_q2_increase ,
+       (ss2.store_sales*1.0000)/ss1.store_sales store_q1_q2_increase ,
+       (ws3.web_sales*1.0000)/ws2.web_sales web_q2_q3_increase ,
+       (ss3.store_sales*1.0000)/ss2.store_sales store_q2_q3_increase
+FROM ss ss1 ,
+     ss ss2 ,
+     ss ss3 ,
+     ws ws1 ,
+     ws ws2 ,
+     ws ws3
+WHERE ss1.d_qoy = 1
+  AND ss1.d_year = 2000
+  AND ss1.ca_county = ss2.ca_county
+  AND ss2.d_qoy = 2
+  AND ss2.d_year = 2000
+  AND ss2.ca_county = ss3.ca_county
+  AND ss3.d_qoy = 3
+  AND ss3.d_year = 2000
+  AND ss1.ca_county = ws1.ca_county
+  AND ws1.d_qoy = 1
+  AND ws1.d_year = 2000
+  AND ws1.ca_county = ws2.ca_county
+  AND ws2.d_qoy = 2
+  AND ws2.d_year = 2000
+  AND ws1.ca_county = ws3.ca_county
+  AND ws3.d_qoy = 3
+  AND ws3.d_year = 2000
+  AND CASE
+          WHEN ws1.web_sales > 0 THEN (ws2.web_sales*1.0000)/ws1.web_sales
+          ELSE NULL
+      END > CASE
+                WHEN ss1.store_sales > 0 THEN (ss2.store_sales*1.0000)/ss1.store_sales
+                ELSE NULL
+            END
+  AND CASE
+          WHEN ws2.web_sales > 0 THEN (ws3.web_sales*1.0000)/ws2.web_sales
+          ELSE NULL
+      END > CASE
+                WHEN ss2.store_sales > 0 THEN (ss3.store_sales*1.0000)/ss2.store_sales
+                ELSE NULL
+            END
+ORDER BY ss1.ca_county;
+---- PLAN
+Max Per-Host Resource Reservation: Memory=353.20MB Threads=1
+Per-Host Resource Estimates: Memory=708.65GB
+ImpalaSequence
+  ImpalaSortRel(sort0=[$0], dir0=[ASC])
+    ImpalaProjectRel(CA_COUNTY=[$4], D_YEAR=[$5], WEB_Q1_Q2_INCREASE=[/(CAST($1):DECIMAL(38, 6), $12)], STORE_Q1_Q2_INCREASE=[/(CAST($10):DECIMAL(38, 6), $6)], WEB_Q2_Q3_INCREASE=[/(CAST($3):DECIMAL(38, 6), $1)], STORE_Q2_Q3_INCREASE=[/(CAST($8):DECIMAL(38, 6), $10)])
+      ImpalaJoinRel(condition=[AND(>(CASE(>($1, 0.00), /(CAST($3):DECIMAL(38, 6), $1), null:DECIMAL(38, 6)), CASE(>($10, 0.00), /(CAST($8):DECIMAL(38, 6), $10), null:DECIMAL(38, 6))), =($11, $0), >(CASE(>($12, 0.00), /(CAST($1):DECIMAL(38, 6), $12), null:DECIMAL(38, 6)), CASE(>($6, 0.00), /(CAST($10):DECIMAL(38, 6), $6), null:DECIMAL(38, 6))))], joinType=[inner])
+        ImpalaFilterRel(condition=[IS NOT NULL($1)])
+          ImpalaAggRel(group=[{0}], WEB_SALES=[SUM($1)])
+            ImpalaProjectRel(CA_COUNTY=[$1], ws_ext_sales_price=[$3])
+              ImpalaJoinRel(condition=[=($2, $0)], joinType=[inner])
+                ImpalaProjectRel(ca_address_sk=[$0], ca_county=[$7])
+                  ImpalaFilterRel(condition=[AND(IS NOT NULL($0), IS NOT NULL($7))])
+                    ImpalaHdfsScanRel(table=[[tpcds_partitioned_parquet_snap, customer_address]])
+                ImpalaProjectRel($f1=[$1], $f2=[$2], $f3=[$3], $f30=[$3])
+                  ImpalaFilterRel(condition=[AND(=(2, $0), IS NOT NULL($3), IS NOT NULL($1))])
+                    ImpalaCTEConsumer(cteName=[cte_suggestion_1])
+        ImpalaJoinRel(condition=[=($9, $0)], joinType=[inner])
+          ImpalaFilterRel(condition=[IS NOT NULL($1)])
+            ImpalaAggRel(group=[{0}], WEB_SALES=[SUM($1)])
+              ImpalaProjectRel(CA_COUNTY=[$1], ws_ext_sales_price=[$3])
+                ImpalaJoinRel(condition=[=($2, $0)], joinType=[inner])
+                  ImpalaProjectRel(ca_address_sk=[$0], ca_county=[$7])
+                    ImpalaFilterRel(condition=[AND(IS NOT NULL($0), IS NOT NULL($7))])
+                      ImpalaHdfsScanRel(table=[[tpcds_partitioned_parquet_snap, customer_address]])
+                  ImpalaProjectRel($f1=[$1], $f2=[$2], $f3=[$3], $f30=[$3])
+                    ImpalaFilterRel(condition=[AND(=(3, $0), IS NOT NULL($3), IS NOT NULL($1))])
+                      ImpalaCTEConsumer(cteName=[cte_suggestion_1])
+          ImpalaJoinRel(condition=[=($0, $7)], joinType=[inner])
+            ImpalaJoinRel(condition=[=($0, $5)], joinType=[inner])
+              ImpalaProjectRel(CA_COUNTY=[$0], D_YEAR=[CAST(2000):INTEGER], STORE_SALES=[$1])
+                ImpalaFilterRel(condition=[IS NOT NULL($1)])
+                  ImpalaAggRel(group=[{0}], STORE_SALES=[SUM($1)])
+                    ImpalaProjectRel(CA_COUNTY=[$1], ss_ext_sales_price=[$3])
+                      ImpalaJoinRel(condition=[=($2, $0)], joinType=[inner])
+                        ImpalaProjectRel(ca_address_sk=[$0], ca_county=[$7])
+                          ImpalaFilterRel(condition=[AND(IS NOT NULL($0), IS NOT NULL($7))])
+                            ImpalaHdfsScanRel(table=[[tpcds_partitioned_parquet_snap, customer_address]])
+                        ImpalaProjectRel($f1=[$1], $f2=[$2], $f3=[$3], $f30=[$3])
+                          ImpalaFilterRel(condition=[AND(=(1, $0), IS NOT NULL($3), IS NOT NULL($1))])
+                            ImpalaCTEConsumer(cteName=[cte_suggestion_0])
+              ImpalaJoinRel(condition=[=($2, $0)], joinType=[inner])
+                ImpalaFilterRel(condition=[IS NOT NULL($1)])
+                  ImpalaAggRel(group=[{0}], STORE_SALES=[SUM($1)])
+                    ImpalaProjectRel(CA_COUNTY=[$1], ss_ext_sales_price=[$3])
+                      ImpalaJoinRel(condition=[=($2, $0)], joinType=[inner])
+                        ImpalaProjectRel(ca_address_sk=[$0], ca_county=[$7])
+                          ImpalaFilterRel(condition=[AND(IS NOT NULL($0), IS NOT NULL($7))])
+                            ImpalaHdfsScanRel(table=[[tpcds_partitioned_parquet_snap, customer_address]])
+                        ImpalaProjectRel($f1=[$1], $f2=[$2], $f3=[$3], $f30=[$3])
+                          ImpalaFilterRel(condition=[AND(=(3, $0), IS NOT NULL($3), IS NOT NULL($1))])
+                            ImpalaCTEConsumer(cteName=[cte_suggestion_0])
+                ImpalaFilterRel(condition=[IS NOT NULL($1)])
+                  ImpalaAggRel(group=[{0}], STORE_SALES=[SUM($1)])
+                    ImpalaProjectRel(CA_COUNTY=[$1], ss_ext_sales_price=[$3])
+                      ImpalaJoinRel(condition=[=($2, $0)], joinType=[inner])
+                        ImpalaProjectRel(ca_address_sk=[$0], ca_county=[$7])
+                          ImpalaFilterRel(condition=[AND(IS NOT NULL($0), IS NOT NULL($7))])
+                            ImpalaHdfsScanRel(table=[[tpcds_partitioned_parquet_snap, customer_address]])
+                        ImpalaProjectRel($f1=[$1], $f2=[$2], $f3=[$3], $f30=[$3])
+                          ImpalaFilterRel(condition=[AND(=(2, $0), IS NOT NULL($3), IS NOT NULL($1))])
+                            ImpalaCTEConsumer(cteName=[cte_suggestion_0])
+            ImpalaFilterRel(condition=[IS NOT NULL($1)])
+              ImpalaAggRel(group=[{0}], WEB_SALES=[SUM($1)])
+                ImpalaProjectRel(CA_COUNTY=[$1], ws_ext_sales_price=[$3])
+                  ImpalaJoinRel(condition=[=($2, $0)], joinType=[inner])
+                    ImpalaProjectRel(ca_address_sk=[$0], ca_county=[$7])
+                      ImpalaFilterRel(condition=[AND(IS NOT NULL($0), IS NOT NULL($7))])
+                        ImpalaHdfsScanRel(table=[[tpcds_partitioned_parquet_snap, customer_address]])
+                    ImpalaProjectRel($f1=[$1], $f2=[$2], $f3=[$3], $f30=[$3])
+                      ImpalaFilterRel(condition=[AND(=(1, $0), IS NOT NULL($3), IS NOT NULL($1))])
+                        ImpalaCTEConsumer(cteName=[cte_suggestion_1])
+  ImpalaCTEProducer(readType=[EAGER], writeType=[EAGER], cteName=[cte_suggestion_0])
+    ImpalaProjectRel($f0=[$10], $f1=[$33], $f2=[$42], $f3=[$50])
+      ImpalaJoinRel(condition=[=($50, $0)], joinType=[inner])
+        ImpalaFilterRel(condition=[=(2000, $6)])
+          ImpalaHdfsScanRel(table=[[tpcds_partitioned_parquet_snap, date_dim]])
+        ImpalaHdfsScanRel(table=[[tpcds_partitioned_parquet_snap, store_sales]])
+  ImpalaCTEProducer(readType=[EAGER], writeType=[EAGER], cteName=[cte_suggestion_1])
+    ImpalaProjectRel($f0=[$10], $f1=[$34], $f2=[$50], $f3=[$61])
+      ImpalaJoinRel(condition=[=($61, $0)], joinType=[inner])
+        ImpalaFilterRel(condition=[=(2000, $6)])
+          ImpalaHdfsScanRel(table=[[tpcds_partitioned_parquet_snap, date_dim]])
+        ImpalaHdfsScanRel(table=[[tpcds_partitioned_parquet_snap, web_sales]])
+F00:PLAN FRAGMENT [UNPARTITIONED] hosts=1 instances=1
+|  Per-Instance Resources: mem-estimate=708.65GB mem-reservation=353.20MB thread-reservation=1 runtime-filters-memory=55.00MB
+|  max-parallelism=1 segment-costs=[5384272216, 5384272216, 5384272216, 1366119091, 1366119091, 1366119091, 10855316, 4308865740]
+PLAN-ROOT SINK
+|  output exprs: tpcds_partitioned_parquet_snap.customer_address_1.ca_county, CAST(2000 AS INT), divide(CAST(sum($f2) AS DECIMAL(38,6)), sum($f2)), divide(CAST(sum($f2) AS DECIMAL(38,6)), sum($f2)), divide(CAST(sum($f2) AS DECIMAL(38,6)), sum($f2)), divide(CAST(sum($f2) AS DECIMAL(38,6)), sum($f2))
+|  mem-estimate=100.00MB mem-reservation=4.00MB spill-buffer=2.00MB thread-reservation=0 cost=9024660
+|
+00:SEQUENCE
+|  mem-estimate=0B mem-reservation=0B thread-reservation=0
+|  tuple-ids=32 row-size=122B cardinality=1.50M cost=0
+|  in pipelines: 44(GETNEXT), 03(OPEN), 07(OPEN)
+|
+|--05:CTE PRODUCER [cte_suggestion_1]
+|  |  mem-estimate=155.14GB mem-reservation=6.00MB spill-buffer=2.00MB thread-reservation=0
+|  |  tuple-ids=4,6 row-size=377B cardinality=441.70M cost=0
+|  |  in pipelines: 07(GETNEXT)
+|  |
+|  08:HASH JOIN [INNER JOIN]
+|  |  hash predicates: tpcds_partitioned_parquet_snap.web_sales.ws_sold_date_sk = tpcds_partitioned_parquet_snap.date_dim_0.d_date_sk
+|  |  fk/pk conjuncts: none
+|  |  runtime filters: RF018[bloom] <- tpcds_partitioned_parquet_snap.date_dim_0.d_date_sk
+|  |  mem-estimate=1.94MB mem-reservation=1.94MB spill-buffer=64.00KB thread-reservation=0
+|  |  tuple-ids=6,4 row-size=377B cardinality=441.70M cost=193334285
+|  |  in pipelines: 07(GETNEXT), 06(OPEN)
+|  |
+|  |--06:SCAN HDFS [tpcds_partitioned_parquet_snap.date_dim]
+|  |     HDFS partitions=1/1 files=1 size=2.17MB
+|  |     predicates: CAST(2000 AS INT) = tpcds_partitioned_parquet_snap.date_dim_0.d_year
+|  |     stored statistics:
+|  |       table: rows=73.05K size=2.17MB
+|  |       columns: all
+|  |     extrapolated-rows=disabled max-scan-range-rows=73.05K
+|  |     parquet dictionary predicates: CAST(2000 AS INT) = tpcds_partitioned_parquet_snap.date_dim_0.d_year
+|  |     mem-estimate=16.00MB mem-reservation=4.00MB thread-reservation=0
+|  |     tuple-ids=4 row-size=237B cardinality=373 cost=112653
+|  |     in pipelines: 06(GETNEXT)
+|  |
+|  07:SCAN HDFS [tpcds_partitioned_parquet_snap.web_sales]
+|     HDFS partitions=1824/1824 files=1824 size=145.75GB
+|     runtime filters: RF018[bloom] -> tpcds_partitioned_parquet_snap.web_sales.ws_sold_date_sk
+|     stored statistics:
+|       table: rows=2.16G size=145.75GB
+|       partitions: 1824/1824 rows=2.16G
+|       columns: all
+|     extrapolated-rows=disabled max-scan-range-rows=3.37M est-scan-range=374(filtered from 1824)
+|     mem-estimate=16.00MB mem-reservation=264.00KB thread-reservation=0
+|     tuple-ids=6 row-size=140B cardinality=441.70M(filtered from 2.16G) cost=890475592
+|     in pipelines: 07(GETNEXT)
+|
+|--01:CTE PRODUCER [cte_suggestion_0]
+|  |  mem-estimate=548.18GB mem-reservation=6.00MB spill-buffer=2.00MB thread-reservation=0
+|  |  tuple-ids=0,2 row-size=333B cardinality=1.77G cost=0
+|  |  in pipelines: 03(GETNEXT)
+|  |
+|  04:HASH JOIN [INNER JOIN]
+|  |  hash predicates: tpcds_partitioned_parquet_snap.store_sales.ss_sold_date_sk = tpcds_partitioned_parquet_snap.date_dim.d_date_sk
+|  |  fk/pk conjuncts: none
+|  |  runtime filters: RF016[bloom] <- tpcds_partitioned_parquet_snap.date_dim.d_date_sk
+|  |  mem-estimate=1.94MB mem-reservation=1.94MB spill-buffer=64.00KB thread-reservation=0
+|  |  tuple-ids=2,0 row-size=333B cardinality=1.77G cost=773341441
+|  |  in pipelines: 03(GETNEXT), 02(OPEN)
+|  |
+|  |--02:SCAN HDFS [tpcds_partitioned_parquet_snap.date_dim]
+|  |     HDFS partitions=1/1 files=1 size=2.17MB
+|  |     predicates: CAST(2000 AS INT) = tpcds_partitioned_parquet_snap.date_dim.d_year
+|  |     stored statistics:
+|  |       table: rows=73.05K size=2.17MB
+|  |       columns: all
+|  |     extrapolated-rows=disabled max-scan-range-rows=73.05K
+|  |     parquet dictionary predicates: CAST(2000 AS INT) = tpcds_partitioned_parquet_snap.date_dim.d_year
+|  |     mem-estimate=16.00MB mem-reservation=4.00MB thread-reservation=0
+|  |     tuple-ids=0 row-size=237B cardinality=373 cost=112653
+|  |     in pipelines: 02(GETNEXT)
+|  |
+|  03:SCAN HDFS [tpcds_partitioned_parquet_snap.store_sales]
+|     HDFS partitions=1824/1824 files=1824 size=389.90GB
+|     runtime filters: RF016[bloom] -> tpcds_partitioned_parquet_snap.store_sales.ss_sold_date_sk
+|     stored statistics:
+|       table: rows=8.64G size=389.90GB
+|       partitions: 1824/1824 rows=8.64G
+|       columns: all
+|     extrapolated-rows=disabled max-scan-range-rows=390.22M est-scan-range=374(filtered from 1824)
+|     mem-estimate=16.00MB mem-reservation=8.00MB thread-reservation=0
+|     tuple-ids=2 row-size=96B cardinality=1.77G(filtered from 8.64G) cost=2442464456
+|     in pipelines: 03(GETNEXT)
+|
+44:SORT
+|  order by: tpcds_partitioned_parquet_snap.customer_address_1.ca_county ASC NULLS LAST
+|  mem-estimate=174.95MB mem-reservation=12.00MB spill-buffer=2.00MB thread-reservation=0
+|  tuple-ids=32 row-size=122B cardinality=1.50M cost=8592108
+|  in pipelines: 44(GETNEXT), 28(OPEN)
+|
+43:HASH JOIN [INNER JOIN]
+|  hash predicates: tpcds_partitioned_parquet_snap.customer_address_4.ca_county = tpcds_partitioned_parquet_snap.customer_address.ca_county
+|  fk/pk conjuncts: none
+|  other join predicates: CASE WHEN sum($f2) > CAST(0 AS DECIMAL(38,2)) THEN divide(CAST(sum($f2) AS DECIMAL(38,6)), sum($f2)) ELSE NULL END > CASE WHEN sum($f2) > CAST(0 AS DECIMAL(38,2)) THEN divide(CAST(sum($f2) AS DECIMAL(38,6)), sum($f2)) ELSE NULL END, CASE WHEN sum($f2) > CAST(0 AS DECIMAL(38,2)) THEN divide(CAST(sum($f2) AS DECIMAL(38,6)), sum($f2)) ELSE NULL END > CASE WHEN sum($f2) > CAST(0 AS DECIMAL(38,2)) THEN divide(CAST(sum($f2) AS DECIMAL(38,6)), sum($f2)) ELSE NULL END
+|  runtime filters: RF000[bloom] <- tpcds_partitioned_parquet_snap.customer_address.ca_county, RF001[min_max] <- tpcds_partitioned_parquet_snap.customer_address.ca_county
+|  mem-estimate=1.94MB mem-reservation=1.94MB spill-buffer=64.00KB thread-reservation=0
+|  tuple-ids=23,27,19,31,15,11 row-size=252B cardinality=1.50M cost=658531
+|  in pipelines: 28(GETNEXT), 13(OPEN)
+|
+|--13:AGGREGATE [FINALIZE]
+|  |  output: sum($f2)
+|  |  group by: tpcds_partitioned_parquet_snap.customer_address.ca_county
+|  |  having: sum($f2) IS NOT NULL
+|  |  mem-estimate=10.00MB mem-reservation=1.94MB spill-buffer=64.00KB thread-reservation=0
+|  |  tuple-ids=11 row-size=42B cardinality=183 cost=6464681
+|  |  in pipelines: 13(GETNEXT), 09(OPEN)
+|  |
+|  12:HASH JOIN [INNER JOIN]
+|  |  hash predicates: tpcds_partitioned_parquet_snap.customer_address.ca_address_sk = $f1
+|  |  fk/pk conjuncts: none
+|  |  runtime filters: RF014[bloom] <- $f1, RF015[min_max] <- $f1
+|  |  mem-estimate=821.43MB mem-reservation=34.00MB spill-buffer=2.00MB thread-reservation=0
+|  |  tuple-ids=8,10 row-size=46B cardinality=22.09M cost=29819303
+|  |  in pipelines: 09(GETNEXT), 10(OPEN)
+|  |
+|  |--11:SELECT
+|  |  |  predicates: CAST(2 AS INT) = $f0, $f1 IS NOT NULL, $f3 IS NOT NULL
+|  |  |  mem-estimate=0B mem-reservation=0B thread-reservation=0
+|  |  |  tuple-ids=10 row-size=16B cardinality=22.09M cost=1325112448
+|  |  |  in pipelines: 10(GETNEXT)
+|  |  |
+|  |  10:CTE CONSUMER [cte_suggestion_1]
+|  |     mem-estimate=4.00MB mem-reservation=4.00MB spill-buffer=2.00MB thread-reservation=0
+|  |     tuple-ids=10 row-size=377B cardinality=441.70M cost=0
+|  |     in pipelines: 10(GETNEXT)
+|  |
+|  09:SCAN HDFS [tpcds_partitioned_parquet_snap.customer_address]
+|     HDFS partitions=1/1 files=1 size=307.36MB
+|     predicates: tpcds_partitioned_parquet_snap.customer_address.ca_county IS NOT NULL, tpcds_partitioned_parquet_snap.customer_address.ca_address_sk IS NOT NULL
+|     runtime filters: RF015[min_max] -> tpcds_partitioned_parquet_snap.customer_address.ca_address_sk, RF014[bloom] -> tpcds_partitioned_parquet_snap.customer_address.ca_address_sk
+|     stored statistics:
+|       table: rows=15.00M size=307.36MB
+|       columns: all
+|     extrapolated-rows=disabled max-scan-range-rows=1.58M
+|     parquet dictionary predicates: tpcds_partitioned_parquet_snap.customer_address.ca_county IS NOT NULL, tpcds_partitioned_parquet_snap.customer_address.ca_address_sk IS NOT NULL
+|     mem-estimate=16.00MB mem-reservation=128.00KB thread-reservation=0
+|     tuple-ids=8 row-size=30B cardinality=14.55M cost=4722659
+|     in pipelines: 09(GETNEXT)
+|
+42:HASH JOIN [INNER JOIN]
+|  hash predicates: tpcds_partitioned_parquet_snap.customer_address_4.ca_county = tpcds_partitioned_parquet_snap.customer_address_0.ca_county
+|  fk/pk conjuncts: none
+|  runtime filters: RF002[bloom] <- tpcds_partitioned_parquet_snap.customer_address_0.ca_county, RF003[min_max] <- tpcds_partitioned_parquet_snap.customer_address_0.ca_county
+|  mem-estimate=1.94MB mem-reservation=1.94MB spill-buffer=64.00KB thread-reservation=0
+|  tuple-ids=23,27,19,31,15 row-size=210B cardinality=1.50M cost=658531
+|  in pipelines: 28(GETNEXT), 18(OPEN)
+|
+|--18:AGGREGATE [FINALIZE]
+|  |  output: sum($f2)
+|  |  group by: tpcds_partitioned_parquet_snap.customer_address_0.ca_county
+|  |  having: sum($f2) IS NOT NULL
+|  |  mem-estimate=10.00MB mem-reservation=1.94MB spill-buffer=64.00KB thread-reservation=0
+|  |  tuple-ids=15 row-size=42B cardinality=183 cost=6464681
+|  |  in pipelines: 18(GETNEXT), 14(OPEN)
+|  |
+|  17:HASH JOIN [INNER JOIN]
+|  |  hash predicates: tpcds_partitioned_parquet_snap.customer_address_0.ca_address_sk = $f1
+|  |  fk/pk conjuncts: none
+|  |  runtime filters: RF012[bloom] <- $f1, RF013[min_max] <- $f1
+|  |  mem-estimate=821.43MB mem-reservation=34.00MB spill-buffer=2.00MB thread-reservation=0
+|  |  tuple-ids=12,14 row-size=46B cardinality=22.09M cost=29819303
+|  |  in pipelines: 14(GETNEXT), 15(OPEN)
+|  |
+|  |--16:SELECT
+|  |  |  predicates: CAST(3 AS INT) = $f0, $f1 IS NOT NULL, $f3 IS NOT NULL
+|  |  |  mem-estimate=0B mem-reservation=0B thread-reservation=0
+|  |  |  tuple-ids=14 row-size=16B cardinality=22.09M cost=1325112448
+|  |  |  in pipelines: 15(GETNEXT)
+|  |  |
+|  |  15:CTE CONSUMER [cte_suggestion_1]
+|  |     mem-estimate=4.00MB mem-reservation=4.00MB spill-buffer=2.00MB thread-reservation=0
+|  |     tuple-ids=14 row-size=377B cardinality=441.70M cost=0
+|  |     in pipelines: 15(GETNEXT)
+|  |
+|  14:SCAN HDFS [tpcds_partitioned_parquet_snap.customer_address]
+|     HDFS partitions=1/1 files=1 size=307.36MB
+|     predicates: tpcds_partitioned_parquet_snap.customer_address_0.ca_county IS NOT NULL, tpcds_partitioned_parquet_snap.customer_address_0.ca_address_sk IS NOT NULL
+|     runtime filters: RF001[min_max] -> tpcds_partitioned_parquet_snap.customer_address_0.ca_county, RF013[min_max] -> tpcds_partitioned_parquet_snap.customer_address_0.ca_address_sk, RF000[bloom] -> tpcds_partitioned_parquet_snap.customer_address_0.ca_county, RF012[bloom] -> tpcds_partitioned_parquet_snap.customer_address_0.ca_address_sk
+|     stored statistics:
+|       table: rows=15.00M size=307.36MB
+|       columns: all
+|     extrapolated-rows=disabled max-scan-range-rows=1.58M
+|     parquet dictionary predicates: tpcds_partitioned_parquet_snap.customer_address_0.ca_county IS NOT NULL, tpcds_partitioned_parquet_snap.customer_address_0.ca_address_sk IS NOT NULL
+|     mem-estimate=16.00MB mem-reservation=128.00KB thread-reservation=0
+|     tuple-ids=12 row-size=30B cardinality=14.55M cost=4722659
+|     in pipelines: 14(GETNEXT)
+|
+41:HASH JOIN [INNER JOIN]
+|  hash predicates: tpcds_partitioned_parquet_snap.customer_address_1.ca_county = tpcds_partitioned_parquet_snap.customer_address_4.ca_county
+|  fk/pk conjuncts: none
+|  runtime filters: RF004[bloom] <- tpcds_partitioned_parquet_snap.customer_address_4.ca_county, RF005[min_max] <- tpcds_partitioned_parquet_snap.customer_address_4.ca_county
+|  mem-estimate=1.94MB mem-reservation=1.94MB spill-buffer=64.00KB thread-reservation=0
+|  tuple-ids=23,27,19,31 row-size=168B cardinality=1.50M cost=658531
+|  in pipelines: 28(GETNEXT), 40(OPEN)
+|
+|--40:AGGREGATE [FINALIZE]
+|  |  output: sum($f2)
+|  |  group by: tpcds_partitioned_parquet_snap.customer_address_4.ca_county
+|  |  having: sum($f2) IS NOT NULL
+|  |  mem-estimate=10.00MB mem-reservation=1.94MB spill-buffer=64.00KB thread-reservation=0
+|  |  tuple-ids=31 row-size=42B cardinality=183 cost=6464681
+|  |  in pipelines: 40(GETNEXT), 36(OPEN)
+|  |
+|  39:HASH JOIN [INNER JOIN]
+|  |  hash predicates: tpcds_partitioned_parquet_snap.customer_address_4.ca_address_sk = $f1
+|  |  fk/pk conjuncts: none
+|  |  runtime filters: RF010[bloom] <- $f1, RF011[min_max] <- $f1
+|  |  mem-estimate=821.43MB mem-reservation=34.00MB spill-buffer=2.00MB thread-reservation=0
+|  |  tuple-ids=28,30 row-size=46B cardinality=22.09M cost=29819303
+|  |  in pipelines: 36(GETNEXT), 37(OPEN)
+|  |
+|  |--38:SELECT
+|  |  |  predicates: CAST(1 AS INT) = $f0, $f1 IS NOT NULL, $f3 IS NOT NULL
+|  |  |  mem-estimate=0B mem-reservation=0B thread-reservation=0
+|  |  |  tuple-ids=30 row-size=16B cardinality=22.09M cost=1325112448
+|  |  |  in pipelines: 37(GETNEXT)
+|  |  |
+|  |  37:CTE CONSUMER [cte_suggestion_1]
+|  |     mem-estimate=4.00MB mem-reservation=4.00MB spill-buffer=2.00MB thread-reservation=0
+|  |     tuple-ids=30 row-size=377B cardinality=441.70M cost=0
+|  |     in pipelines: 37(GETNEXT)
+|  |
+|  36:SCAN HDFS [tpcds_partitioned_parquet_snap.customer_address]
+|     HDFS partitions=1/1 files=1 size=307.36MB
+|     predicates: tpcds_partitioned_parquet_snap.customer_address_4.ca_county IS NOT NULL, tpcds_partitioned_parquet_snap.customer_address_4.ca_address_sk IS NOT NULL
+|     runtime filters: RF001[min_max] -> tpcds_partitioned_parquet_snap.customer_address_4.ca_county, RF003[min_max] -> tpcds_partitioned_parquet_snap.customer_address_4.ca_county, RF011[min_max] -> tpcds_partitioned_parquet_snap.customer_address_4.ca_address_sk, RF000[bloom] -> tpcds_partitioned_parquet_snap.customer_address_4.ca_county, RF002[bloom] -> tpcds_partitioned_parquet_snap.customer_address_4.ca_county, RF010[bloom] -> tpcds_partitioned_parquet_snap.customer_address_4.ca_address_sk
+|     stored statistics:
+|       table: rows=15.00M size=307.36MB
+|       columns: all
+|     extrapolated-rows=disabled max-scan-range-rows=1.58M
+|     parquet dictionary predicates: tpcds_partitioned_parquet_snap.customer_address_4.ca_county IS NOT NULL, tpcds_partitioned_parquet_snap.customer_address_4.ca_address_sk IS NOT NULL
+|     mem-estimate=16.00MB mem-reservation=128.00KB thread-reservation=0
+|     tuple-ids=28 row-size=30B cardinality=14.55M cost=4722659
+|     in pipelines: 36(GETNEXT)
+|
+35:HASH JOIN [INNER JOIN]
+|  hash predicates: tpcds_partitioned_parquet_snap.customer_address_3.ca_county = tpcds_partitioned_parquet_snap.customer_address_1.ca_county
+|  fk/pk conjuncts: none
+|  runtime filters: RF006[bloom] <- tpcds_partitioned_parquet_snap.customer_address_1.ca_county, RF007[min_max] <- tpcds_partitioned_parquet_snap.customer_address_1.ca_county
+|  mem-estimate=1.94MB mem-reservation=1.94MB spill-buffer=64.00KB thread-reservation=0
+|  tuple-ids=23,27,19 row-size=126B cardinality=1.50M cost=281317
+|  in pipelines: 28(GETNEXT), 23(OPEN)
+|
+|--23:AGGREGATE [FINALIZE]
+|  |  output: sum($f2)
+|  |  group by: tpcds_partitioned_parquet_snap.customer_address_1.ca_county
+|  |  having: sum($f2) IS NOT NULL
+|  |  mem-estimate=10.00MB mem-reservation=1.94MB spill-buffer=64.00KB thread-reservation=0
+|  |  tuple-ids=19 row-size=42B cardinality=183 cost=25844632
+|  |  in pipelines: 23(GETNEXT), 20(OPEN)
+|  |
+|  22:HASH JOIN [INNER JOIN]
+|  |  hash predicates: $f1 = tpcds_partitioned_parquet_snap.customer_address_1.ca_address_sk
+|  |  fk/pk conjuncts: none
+|  |  mem-estimate=799.76MB mem-reservation=34.00MB spill-buffer=2.00MB thread-reservation=0
+|  |  tuple-ids=18,16 row-size=46B cardinality=88.34M cost=53217757
+|  |  in pipelines: 20(GETNEXT), 19(OPEN)
+|  |
+|  |--19:SCAN HDFS [tpcds_partitioned_parquet_snap.customer_address]
+|  |     HDFS partitions=1/1 files=1 size=307.36MB
+|  |     predicates: tpcds_partitioned_parquet_snap.customer_address_1.ca_county IS NOT NULL, tpcds_partitioned_parquet_snap.customer_address_1.ca_address_sk IS NOT NULL
+|  |     runtime filters: RF001[min_max] -> tpcds_partitioned_parquet_snap.customer_address_1.ca_county, RF003[min_max] -> tpcds_partitioned_parquet_snap.customer_address_1.ca_county, RF005[min_max] -> tpcds_partitioned_parquet_snap.customer_address_1.ca_county, RF000[bloom] -> tpcds_partitioned_parquet_snap.customer_address_1.ca_county, RF002[bloom] -> tpcds_partitioned_parquet_snap.customer_address_1.ca_county, RF004[bloom] -> tpcds_partitioned_parquet_snap.customer_address_1.ca_county
+|  |     stored statistics:
+|  |       table: rows=15.00M size=307.36MB
+|  |       columns: all
+|  |     extrapolated-rows=disabled max-scan-range-rows=1.58M
+|  |     parquet dictionary predicates: tpcds_partitioned_parquet_snap.customer_address_1.ca_county IS NOT NULL, tpcds_partitioned_parquet_snap.customer_address_1.ca_address_sk IS NOT NULL
+|  |     mem-estimate=16.00MB mem-reservation=128.00KB thread-reservation=0
+|  |     tuple-ids=16 row-size=30B cardinality=14.55M cost=4722659
+|  |     in pipelines: 19(GETNEXT)
+|  |
+|  21:SELECT
+|  |  predicates: CAST(1 AS INT) = $f0, $f1 IS NOT NULL, $f3 IS NOT NULL
+|  |  mem-estimate=0B mem-reservation=0B thread-reservation=0
+|  |  tuple-ids=18 row-size=16B cardinality=88.34M cost=5300487168
+|  |  in pipelines: 20(GETNEXT)
+|  |
+|  20:CTE CONSUMER [cte_suggestion_0]
+|     mem-estimate=4.00MB mem-reservation=4.00MB spill-buffer=2.00MB thread-reservation=0
+|     tuple-ids=18 row-size=333B cardinality=1.77G cost=0
+|     in pipelines: 20(GETNEXT)
+|
+34:HASH JOIN [INNER JOIN]
+|  hash predicates: tpcds_partitioned_parquet_snap.customer_address_2.ca_county = tpcds_partitioned_parquet_snap.customer_address_3.ca_county
+|  fk/pk conjuncts: none
+|  runtime filters: RF008[bloom] <- tpcds_partitioned_parquet_snap.customer_address_3.ca_county, RF009[min_max] <- tpcds_partitioned_parquet_snap.customer_address_3.ca_county
+|  mem-estimate=1.94MB mem-reservation=1.94MB spill-buffer=64.00KB thread-reservation=0
+|  tuple-ids=23,27 row-size=84B cardinality=33.49K cost=6298
+|  in pipelines: 28(GETNEXT), 33(OPEN)
+|
+|--33:AGGREGATE [FINALIZE]
+|  |  output: sum($f2)
+|  |  group by: tpcds_partitioned_parquet_snap.customer_address_3.ca_county
+|  |  having: sum($f2) IS NOT NULL
+|  |  mem-estimate=10.00MB mem-reservation=1.94MB spill-buffer=64.00KB thread-reservation=0
+|  |  tuple-ids=27 row-size=42B cardinality=183 cost=25844632
+|  |  in pipelines: 33(GETNEXT), 30(OPEN)
+|  |
+|  32:HASH JOIN [INNER JOIN]
+|  |  hash predicates: $f1 = tpcds_partitioned_parquet_snap.customer_address_3.ca_address_sk
+|  |  fk/pk conjuncts: none
+|  |  mem-estimate=799.76MB mem-reservation=34.00MB spill-buffer=2.00MB thread-reservation=0
+|  |  tuple-ids=26,24 row-size=46B cardinality=88.34M cost=53217757
+|  |  in pipelines: 30(GETNEXT), 29(OPEN)
+|  |
+|  |--29:SCAN HDFS [tpcds_partitioned_parquet_snap.customer_address]
+|  |     HDFS partitions=1/1 files=1 size=307.36MB
+|  |     predicates: tpcds_partitioned_parquet_snap.customer_address_3.ca_county IS NOT NULL, tpcds_partitioned_parquet_snap.customer_address_3.ca_address_sk IS NOT NULL
+|  |     runtime filters: RF001[min_max] -> tpcds_partitioned_parquet_snap.customer_address_3.ca_county, RF003[min_max] -> tpcds_partitioned_parquet_snap.customer_address_3.ca_county, RF005[min_max] -> tpcds_partitioned_parquet_snap.customer_address_3.ca_county, RF007[min_max] -> tpcds_partitioned_parquet_snap.customer_address_3.ca_county, RF000[bloom] -> tpcds_partitioned_parquet_snap.customer_address_3.ca_county, RF002[bloom] -> tpcds_partitioned_parquet_snap.customer_address_3.ca_county, RF004[bloom] -> tpcds_partitioned_parquet_snap.customer_address_3.ca_county, RF006[bloom] -> tpcds_partitioned_parquet_snap.customer_address_3.ca_county
+|  |     stored statistics:
+|  |       table: rows=15.00M size=307.36MB
+|  |       columns: all
+|  |     extrapolated-rows=disabled max-scan-range-rows=1.58M
+|  |     parquet dictionary predicates: tpcds_partitioned_parquet_snap.customer_address_3.ca_county IS NOT NULL, tpcds_partitioned_parquet_snap.customer_address_3.ca_address_sk IS NOT NULL
+|  |     mem-estimate=16.00MB mem-reservation=128.00KB thread-reservation=0
+|  |     tuple-ids=24 row-size=30B cardinality=14.55M cost=4722659
+|  |     in pipelines: 29(GETNEXT)
+|  |
+|  31:SELECT
+|  |  predicates: CAST(2 AS INT) = $f0, $f1 IS NOT NULL, $f3 IS NOT NULL
+|  |  mem-estimate=0B mem-reservation=0B thread-reservation=0
+|  |  tuple-ids=26 row-size=16B cardinality=88.34M cost=5300487168
+|  |  in pipelines: 30(GETNEXT)
+|  |
+|  30:CTE CONSUMER [cte_suggestion_0]
+|     mem-estimate=4.00MB mem-reservation=4.00MB spill-buffer=2.00MB thread-reservation=0
+|     tuple-ids=26 row-size=333B cardinality=1.77G cost=0
+|     in pipelines: 30(GETNEXT)
+|
+28:AGGREGATE [FINALIZE]
+|  output: sum($f2)
+|  group by: tpcds_partitioned_parquet_snap.customer_address_2.ca_county
+|  having: sum($f2) IS NOT NULL
+|  mem-estimate=10.00MB mem-reservation=1.94MB spill-buffer=64.00KB thread-reservation=0
+|  tuple-ids=23 row-size=42B cardinality=183 cost=25844632
+|  in pipelines: 28(GETNEXT), 25(OPEN)
+|
+27:HASH JOIN [INNER JOIN]
+|  hash predicates: $f1 = tpcds_partitioned_parquet_snap.customer_address_2.ca_address_sk
+|  fk/pk conjuncts: none
+|  mem-estimate=799.76MB mem-reservation=34.00MB spill-buffer=2.00MB thread-reservation=0
+|  tuple-ids=22,20 row-size=46B cardinality=88.34M cost=53217757
+|  in pipelines: 25(GETNEXT), 24(OPEN)
+|
+|--24:SCAN HDFS [tpcds_partitioned_parquet_snap.customer_address]
+|     HDFS partitions=1/1 files=1 size=307.36MB
+|     predicates: tpcds_partitioned_parquet_snap.customer_address_2.ca_county IS NOT NULL, tpcds_partitioned_parquet_snap.customer_address_2.ca_address_sk IS NOT NULL
+|     runtime filters: RF001[min_max] -> tpcds_partitioned_parquet_snap.customer_address_2.ca_county, RF003[min_max] -> tpcds_partitioned_parquet_snap.customer_address_2.ca_county, RF005[min_max] -> tpcds_partitioned_parquet_snap.customer_address_2.ca_county, RF007[min_max] -> tpcds_partitioned_parquet_snap.customer_address_2.ca_county, RF009[min_max] -> tpcds_partitioned_parquet_snap.customer_address_2.ca_county, RF000[bloom] -> tpcds_partitioned_parquet_snap.customer_address_2.ca_county, RF002[bloom] -> tpcds_partitioned_parquet_snap.customer_address_2.ca_county, RF004[bloom] -> tpcds_partitioned_parquet_snap.customer_address_2.ca_county, RF006[bloom] -> tpcds_partitioned_parquet_snap.customer_address_2.ca_county, RF008[bloom] -> tpcds_partitioned_parquet_snap.customer_address_2.ca_county
+|     stored statistics:
+|       table: rows=15.00M size=307.36MB
+|       columns: all
+|     extrapolated-rows=disabled max-scan-range-rows=1.58M
+|     parquet dictionary predicates: tpcds_partitioned_parquet_snap.customer_address_2.ca_county IS NOT NULL, tpcds_partitioned_parquet_snap.customer_address_2.ca_address_sk IS NOT NULL
+|     mem-estimate=16.00MB mem-reservation=128.00KB thread-reservation=0
+|     tuple-ids=20 row-size=30B cardinality=14.55M cost=4722659
+|     in pipelines: 24(GETNEXT)
+|
+26:SELECT
+|  predicates: CAST(3 AS INT) = $f0, $f1 IS NOT NULL, $f3 IS NOT NULL
+|  mem-estimate=0B mem-reservation=0B thread-reservation=0
+|  tuple-ids=22 row-size=16B cardinality=88.34M cost=5300487168
+|  in pipelines: 25(GETNEXT)
+|
+25:CTE CONSUMER [cte_suggestion_0]
+   mem-estimate=4.00MB mem-reservation=4.00MB spill-buffer=2.00MB thread-reservation=0
+   tuple-ids=22 row-size=333B cardinality=1.77G cost=0
+   in pipelines: 25(GETNEXT)
+====

@@ -242,6 +242,18 @@ under the License.
       </releases>
     </repository>
     <repository>
+      <id>nexus-private-cldr</id>
+      <name>cloudera nexus-private</name>
+      <url>https://nexus-private.eng.cloudera.com/nexus/repository/public</url>
+      <releases>
+        <enabled>true</enabled>
+      </releases>
+      <snapshots>
+        <enabled>false</enabled>
+      </snapshots>
+    </repository>
+
+    <repository>
       <!--
       When compiling with Apache Hive 2.x, it is necessary to get the
       pentaho-aggdesigner-algorithm dependency. This Maven repository address from Alibaba
