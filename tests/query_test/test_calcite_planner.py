@@ -57,6 +57,19 @@ class TestCalcitePlanner(ImpalaTestSuite):
     vector.get_value('exec_option')['cte_threshold'] = 1
     self.run_test_case('QueryTest/cte-distributed', vector, use_db=unique_database)
 
+  def test_cte_decompose_true(self, vector, unique_database):
+    vector.get_value('exec_option')['num_nodes'] = 1
+    vector.get_value('exec_option')['cte_threshold'] = 1
+    vector.get_value('exec_option')['enable_explain_calcite'] = True
+    vector.get_value('exec_option')['cte_rewritable_decomposition'] = True
+    self.run_test_case('QueryTest/cte_decompose_true', vector, use_db='tpch')
+
+  def test_cte_decompose_false(self, vector, unique_database):
+    vector.get_value('exec_option')['num_nodes'] = 1
+    vector.get_value('exec_option')['cte_threshold'] = 1
+    vector.get_value('exec_option')['enable_explain_calcite'] = True
+    vector.get_value('exec_option')['cte_rewritable_decomposition'] = False
+    self.run_test_case('QueryTest/cte_decompose_false', vector, use_db='tpch')
 
 class TestFallbackPlanner(ImpalaTestSuite):
 

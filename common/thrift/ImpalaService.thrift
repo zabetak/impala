@@ -1105,6 +1105,13 @@ enum TImpalaQueryOptions {
   // Occurrence threshold for using CTEs. CTEs are only used if occurrences are greater
   // than the threshold. Defaults to -1; negative values disable CTE planning.
   CTE_THRESHOLD = 205
+
+  // (Experimental) When true, CTE suggestions are decomposed into smaller candidates
+  // guaranteed to be rewritable by the planner. The decomposition increases the
+  // search space so there is a trade-off between runtime and planning time to consider
+  // when switching this property.
+  // default is false
+  CTE_REWRITABLE_DECOMPOSITION = 206
 }
 
 // The summary of a DML statement.

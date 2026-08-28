@@ -79,7 +79,8 @@ public class TpcdsCtePlannerTest extends PlannerTestBase {
           .setDisable_hdfs_num_rows_estimate(true)
           .setPlanner(TPlannerType.CALCITE)
           .setFallback_planner(TPlannerType.CALCITE)
-          .setEnable_explain_calcite(true);
+          .setEnable_explain_calcite(true)
+          .setCte_rewritable_decomposition(true);
 
   // Database name to run this test.
   private static String testDb = "tpcds_partitioned_parquet_snap";

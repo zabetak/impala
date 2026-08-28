@@ -49,6 +49,7 @@ import org.apache.impala.analysis.Analyzer;
 import org.apache.impala.calcite.coercenodes.CoerceNodes;
 import org.apache.impala.calcite.operators.ImpalaRexBuilder;
 import org.apache.impala.calcite.operators.ImpalaRexSimplify;
+import org.apache.impala.calcite.rel.MaterializedViewSubTreeSplitter;
 import org.apache.impala.calcite.rel.node.ConvertToImpalaRelRules;
 import org.apache.impala.calcite.rel.node.ImpalaCTEConsumer;
 import org.apache.impala.calcite.rel.node.ImpalaCTEProducer;
@@ -77,8 +78,10 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -386,22 +389,27 @@ public class CalciteOptimizer implements CompilerStep {
     if (ctes.isEmpty()) {
       return plan;
     }
+    Stream<RelNode> cteStream = ctes.stream();
+    if (queryOptions_.cte_rewritable_decomposition) {
+      cteStream = cteStream.map(MaterializedViewSubTreeSplitter::maximalSubTrees)
+                      .flatMap(Collection::stream);
+    }
     // Since we assign a name to every CTE we need to enforce
     // some order among them to keep plans deterministic
     // We could potentially delegate this responsibility to
     // the suggester implementation. However, since suggesters
     // are pluggable/configurable not sure if we should rely on
     // the end user.
-    ctes = ctes.stream().map(cte -> Pair.create(RelOptUtil.toString(cte), cte))
-        .sorted(Comparator.comparing(Pair::getFirst)).map(Pair::getSecond).toList();
+    cteStream = cteStream.map(cte -> Pair.create(RelOptUtil.toString(cte), cte))
+            .sorted(Comparator.comparing(Pair::getFirst)).map(Pair::getSecond);
     List<RelOptMaterialization> cteMVs = new ArrayList<>();
-    int i = 0;
-    for (RelNode cte : ctes) {
-      final String name = "cte_suggestion_" + i++;
+    AtomicInteger i = new AtomicInteger(0);
+    cteStream.forEachOrdered(cte -> {
+      final String name = "cte_suggestion_" + i.getAndIncrement();
       ImpalaCTEConsumer consumer = new ImpalaCTEConsumer(cte, name);
       cteMVs.add(new RelOptMaterialization(
           consumer, cte, null, consumer.getQualifiedName()));
-    }
+    });
 
     final RelNode ctePlan = rewriteUsingViews(plan, cteMVs);
 
