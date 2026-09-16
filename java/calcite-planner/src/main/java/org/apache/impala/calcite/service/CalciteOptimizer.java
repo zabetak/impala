@@ -78,7 +78,6 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -389,10 +388,9 @@ public class CalciteOptimizer implements CompilerStep {
     if (ctes.isEmpty()) {
       return plan;
     }
-    Stream<RelNode> cteStream = ctes.stream();
     if (queryOptions_.cte_rewritable_decomposition) {
-      cteStream = cteStream.map(MaterializedViewSubTreeSplitter::maximalSubTrees)
-                      .flatMap(Collection::stream);
+      ctes = ctes.stream().map(MaterializedViewSubTreeSplitter::maximalSubTrees)
+                .flatMap(Collection::stream).toList();
     }
     // Since we assign a name to every CTE we need to enforce
     // some order among them to keep plans deterministic
@@ -400,16 +398,17 @@ public class CalciteOptimizer implements CompilerStep {
     // the suggester implementation. However, since suggesters
     // are pluggable/configurable not sure if we should rely on
     // the end user.
-    cteStream = cteStream.map(cte -> Pair.create(RelOptUtil.toString(cte), cte))
-            .sorted(Comparator.comparing(Pair::getFirst)).map(Pair::getSecond);
+    List<RelNode> sortedCtes = ctes.stream()
+        .map(cte -> Pair.create(RelOptUtil.toString(cte), cte))
+        .sorted(Comparator.comparing(Pair::getFirst)).map(Pair::getSecond).toList();
     List<RelOptMaterialization> cteMVs = new ArrayList<>();
-    AtomicInteger i = new AtomicInteger(0);
-    cteStream.forEachOrdered(cte -> {
-      final String name = "cte_suggestion_" + i.getAndIncrement();
+    int i = 0;
+    for (RelNode cte : sortedCtes) {
+      final String name = "cte_suggestion_" + i++;
       ImpalaCTEConsumer consumer = new ImpalaCTEConsumer(cte, name);
       cteMVs.add(new RelOptMaterialization(
           consumer, cte, null, consumer.getQualifiedName()));
-    });
+    }
 
     final RelNode ctePlan = rewriteUsingViews(plan, cteMVs);
 

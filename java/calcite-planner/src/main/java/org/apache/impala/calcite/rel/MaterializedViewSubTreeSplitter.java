@@ -97,8 +97,11 @@ public class MaterializedViewSubTreeSplitter {
 
   private boolean visitAggregate(Aggregate agg) {
     final boolean validInput = visitNode(agg.getInput());
-    if (agg.getGroupType() == Aggregate.Group.SIMPLE && validInput) { result.add(agg); }
-    if (validInput) { result.add(agg.getInput()); }
+    if (agg.getGroupType() == Aggregate.Group.SIMPLE && validInput) {
+      result.add(agg);
+    } else if (validInput) {
+      result.add(agg.getInput());
+    }
     // Aggregates start their own subtrees and are not composable thus
     // we always return false.
     return false;
